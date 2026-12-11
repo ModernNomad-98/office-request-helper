@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Office Request Helper</title>
+  <style>
+    :root {
+      --background: #f7f9f8;
+      --surface: #ffffff;
+      --text: #20302e;
+      --muted: #60706d;
+      --primary: #167c72;
+      --primary-text: #ffffff;
+      --border: #dce5e2;
+      --error: #a43535;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--background);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    main {
+      width: min(100%, 560px);
+      padding: clamp(24px, 5vw, 44px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: 0 16px 50px rgba(32, 48, 46, 0.08);
+    }
+    h1, h2 { line-height: 1.15; letter-spacing: -0.025em; }
+    h1 { margin: 0 0 16px; font-size: clamp(30px, 7vw, 42px); }
+    h2 { margin: 0 0 12px; font-size: 28px; }
+    p { margin: 0 0 16px; }
+    label { display: block; margin: 20px 0 7px; font-weight: 650; }
+    input, select, button { font: inherit; }
+    input, select {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    button {
+      min-height: 48px;
+      margin-top: 24px;
+      padding: 11px 20px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--primary-text);
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    input:focus, select:focus, button:focus, h2:focus {
+      outline: 3px solid rgba(22, 124, 114, 0.3);
+      outline-offset: 3px;
+    }
+    .hint { color: var(--muted); font-size: 14px; }
+    .error { margin: 6px 0 0; color: var(--error); font-size: 14px; }
+    .result {
+      margin: 22px 0;
+      padding: 20px;
+      border-radius: 16px;
+      background: var(--background);
+    }
+    .score { margin: 0 0 8px; font-size: 30px; font-weight: 750; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="welcome" aria-labelledby="welcome-heading">
+      <p class="hint">Fictional practice · no information is saved</p>
+      <h1 id="welcome-heading">Decide what to review next.</h1>
+      <p>Help an office lead decide which invented office request to review next, using urgency and business impact.</p>
+      <p class="hint">Three inputs. One explainable result. A person makes the final decision.</p>
+      <button id="start" type="button">Start request</button>
+    </section>
+
+    <section id="form-screen" aria-labelledby="form-heading" hidden>
+      <p class="hint">Office Request Helper</p>
+      <h2 id="form-heading" tabindex="-1">Tell us about your request.</h2>
+      <form id="request-form" novalidate>
+        <label for="request-title">Request title (required)</label>
+        <input id="request-title" name="title" type="text" autocomplete="off" placeholder="e.g. Projector check" aria-describedby="title-hint title-error">
+        <p id="title-hint" class="hint">Use an invented Title, not personal or private information.</p>
+        <p id="title-error" class="error" role="alert" hidden>Enter a request title to continue.</p>
+
+        <label for="urgency">Urgency (required)</label>
+        <select id="urgency" name="urgency" aria-describedby="urgency-hint urgency-error">
+          <option value="">Choose urgency</option>
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+        </select>
+        <p id="urgency-hint" class="hint">How soon does someone need to review this?</p>
+        <p id="urgency-error" class="error" role="alert" hidden>Choose urgency to continue.</p>
+
+        <label for="impact">Business impact (required)</label>
+        <select id="impact" name="impact" aria-describedby="impact-hint impact-error">
+          <option value="">Choose business impact</option>
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+        </select>
+        <p id="impact-hint" class="hint">How much does this issue affect the office?</p>
+        <p id="impact-error" class="error" role="alert" hidden>Choose business impact to continue.</p>
+
+        <button type="submit">Submit</button>
+      </form>
+    </section>
+
+    <section id="result-screen" aria-labelledby="result-heading" hidden>
+      <p class="hint">Human review required · no automatic approval</p>
+      <h2 id="result-heading" tabindex="-1">Your review priority</h2>
+      <p id="submitted-request"></p>
+      <div class="result" aria-live="polite">
+        <p id="score" class="score"></p>
+        <p id="explanation"></p>
+        <p id="next-action"></p>
+      </div>
+      <button id="restart" type="button">Start another request</button>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var values = { Low: 1, Medium: 2, High: 3 };
+      var screens = ["welcome", "form-screen", "result-screen"];
+
+      function showScreen(id) {
+        screens.forEach(function (screenId) {
+          document.getElementById(screenId).hidden = screenId !== id;
+        });
+        var heading = document.querySelector("#" + id + " h1, #" + id + " h2");
+        if (heading) {
+          heading.setAttribute("tabindex", "-1");
+          heading.focus();
+        }
+      }
+
+      document.getElementById("start").addEventListener("click", function () {
+        showScreen("form-screen");
+      });
+
+      document.getElementById("request-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var titleInput = document.getElementById("request-title");
+        var urgencyInput = document.getElementById("urgency");
+        var impactInput = document.getElementById("impact");
+        var title = titleInput.value.trim();
+        var urgency = urgencyInput.value;
+        var impact = impactInput.value;
+        var missingTitle = !title;
+        var missingUrgency = !urgency;
+        var missingImpact = !impact;
+
+        document.getElementById("title-error").hidden = !missingTitle;
+        document.getElementById("urgency-error").hidden = !missingUrgency;
+        document.getElementById("impact-error").hidden = !missingImpact;
+        titleInput.setAttribute("aria-invalid", String(missingTitle));
+        urgencyInput.setAttribute("aria-invalid", String(missingUrgency));
+        impactInput.setAttribute("aria-invalid", String(missingImpact));
+
+        if (missingTitle || missingUrgency || missingImpact) {
+          if (missingTitle) titleInput.focus();
+          else if (missingUrgency) urgencyInput.focus();
+          else impactInput.focus();
+          return;
+        }
+
+        var urgencyValue = values[urgency];
+        var impactValue = values[impact];
+        var score = urgencyValue + impactValue;
+        var category = score <= 3 ? "Routine" : score === 4 ? "Review soon" : "Review first";
+        var nextAction = category === "Review first"
+          ? "Ask the office lead to review this request first."
+          : category === "Review soon"
+            ? "Put this request in the next review session."
+            : "Put this request in the routine review list.";
+
+        document.getElementById("submitted-request").textContent = title + " · Urgency " + urgency + " · Impact " + impact;
+        document.getElementById("score").textContent = score + " · " + category;
+        document.getElementById("explanation").textContent = urgency + " urgency (" + urgencyValue + ") + " + impact + " impact (" + impactValue + ") = " + score + ".";
+        document.getElementById("next-action").textContent = nextAction;
+        showScreen("result-screen");
+      });
+
+      document.getElementById("restart").addEventListener("click", function () {
+        document.getElementById("request-form").reset();
+        ["title-error", "urgency-error", "impact-error"].forEach(function (id) {
+          document.getElementById(id).hidden = true;
+        });
+        ["request-title", "urgency", "impact"].forEach(function (id) {
+          document.getElementById(id).removeAttribute("aria-invalid");
+        });
+        showScreen("form-screen");
+      });
+    }());
+  </script>
+</body>
+</html>
