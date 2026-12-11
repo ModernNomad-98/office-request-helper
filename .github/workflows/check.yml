@@ -1,0 +1,13 @@
+name: Practice check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the practice page
+        run: |
+          for word in "Title" "Urgency" "Impact" "Review first" "Review soon" "Routine"; do
+            grep -qi "$word" index.html || { echo "Missing on the page: $word"; exit 1; }
+          done
+          echo "All practice checks passed"
